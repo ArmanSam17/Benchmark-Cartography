@@ -6,12 +6,7 @@
 
 \title{Benchmark Cartography: Visually Auditing LLM Benchmark Answer Keys with Many-Model Agreement}
 
-\author{Arman Samayam and Padmapriya Venkatesh}
-\authorfooter{
-  \item Arman Samayam and Padmapriya Venkatesh are with the Center for Data Science, New York University.
-  E-mail: as21959@nyu.edu, px451@nyu.edu.
-  \item DS-GA 3001 Visualization for Machine Learning, Fall 2026, Team 21.
-}
+\author{Arman Samayam (as21959@nyu.edu) and Padmapriya Venkatesh (px451@nyu.edu)}
 
 \abstract{%
 LLM leaderboards rank models on benchmarks whose answer keys are partly wrong, but a reader cannot
@@ -35,14 +30,14 @@ itself wrong. Tool: \url{https://armansam17.github.io/Benchmark-Cartography/}.
 
 \teaser{
   \centering
-  \includegraphics[width=0.93\linewidth, alt={Screenshot of the tool: a scatterplot of all MMLU questions on the left with orange wrong-key points clustered in the lower-left corner, and a question inspector on the right showing vote bars and a strip plot.}]{fig_teaser.png}
+  \includegraphics[width=\linewidth, alt={Screenshot of the tool: a scatterplot of all MMLU questions on the left with orange wrong-key points clustered in the lower-left corner, and a question inspector on the right showing vote bars and a strip plot.}]{fig_teaser.png}
   \caption{Benchmark Cartography with the 106 MMLU-Redux wrong keys selected. \textbf{Data map}
   (left, task T1): every MMLU question placed by confidence and variability of the models'
-  probability on the official key; orange wrong keys gather in the lower-left corner, and the
-  selection is listed below. \textbf{Question inspector} (right, T2): for \emph{virology/161}, 100\%
-  of the top 30 models choose B, the option MMLU-Redux says is correct, and every model's
-  probability on the key is near zero regardless of its accuracy. The third view, the leaderboard
-  consequence (T3), is shown in \cref{fig:leaderboard}.}
+  probability on the official key; orange wrong keys gather in the lower-left corner.
+  \textbf{Question inspector} (right, T2): for the circled question, \emph{virology/161}, all of the
+  top 30 models and 93\% of all models choose B, the answer MMLU-Redux gives as the correction, and
+  no model chooses the official key C. The third view, the leaderboard consequence (T3), is shown in
+  \cref{fig:leaderboard}.}
   \label{fig:teaser}
 }
 
@@ -58,7 +53,9 @@ itself wrong. Tool: \url{https://armansam17.github.io/Benchmark-Cartography/}.
 
 \firstsection{Introduction}
 
+\makeatletter\let\bcorigfootnotetext\footnotetext\def\footnotetext[#1]#2{}\makeatother
 \maketitle
+\let\footnotetext\bcorigfootnotetext
 
 MMLU~\cite{mmlu} has about 14,000 four-option questions in 57 subjects and has been one of the most
 reported LLM benchmarks. MMLU-Redux~\cite{redux} re-annotated 5,700 of them and found that 6.5\%
@@ -254,10 +251,11 @@ shapes produced it, which is why we show the plot rather than only the scores.
 \subsection{Leaderboard consequence (T3)}
 \begin{figure*}[tb]
   \centering
-  \includegraphics[width=0.92\linewidth, alt={Leaderboard view: summary cards (106 questions removed, 28 pairs swap, Kendall tau 0.995, 39 models move, 0 new in top 10, matched p = 0.005), a slope chart of ranks before and after, and a histogram of swaps under random removals with the observed value of 28 far to the right.}]{fig_leaderboard.png}
-  \caption{Leaderboard consequence view after removing the 106 wrong keys (top 50 ranks shown).
-  Summary cards report pair swaps, Kendall's $\tau$, models that move and changes to the top 10. The
-  slope chart shows each model's rank before and after (blue up, red down). The histogram places
+  \includegraphics[width=0.86\linewidth, alt={Leaderboard view: summary cards (106 questions removed, 28 pairs swap, Kendall tau 0.995, 39 models move, 0 new in top 10, matched p = 0.005), a slope chart of ranks before and after, and a histogram of swaps under random removals with the observed value of 28 far to the right.}]{fig_leaderboard.png}
+  \caption{Leaderboard consequence view after removing the 106 wrong keys. Summary cards report pair
+  swaps, Kendall's $\tau$, models that move and changes to the top 10. The slope chart shows each
+  model's rank before and after (blue up, red down; unmoved models faint), and the table names the
+  largest moves, all outside the top 10. The histogram places
   the observed 28 swaps against 200 difficulty-matched random removals; the tool uses 200 draws for
   speed, so its $p=0.005$ is coarser than the $p=0.001$ from 1,000 draws in \cref{tab:rq3}.}
   \label{fig:leaderboard}
@@ -284,7 +282,7 @@ for a planned expert study (\cref{sec:discussion}).
 
 A Python pipeline writes three static files: question scores as columnar JSON, model metadata, and
 an 8-bit matrix of votes and $p_m(q)$ for all model--question pairs (4\,MB). The front end is plain
-D3 v7 with no build step, served from GitHub Pages. Scores recomputed in the browser match the
+D3 v7~\cite{d3} with no build step, served from GitHub Pages. Scores recomputed in the browser match the
 Python pipeline to within 0.003 (from 8-bit quantisation), and the top tier and consensus
 alternatives match exactly. Colors follow a validated palette with separate light and dark themes.
 
@@ -414,7 +412,7 @@ Re-key to Redux fix & 100 & 44 & 0.992 & 56 & 5 & -- & -- \\
 
 \begin{figure*}[tb]
   \centering
-  \includegraphics[width=0.8\linewidth, alt={Two histograms of pair swaps under 1,000 random question sets, with the observed value as an orange line far to the right: 28 for removal and 50 for re-keying.}]{fig_rq3.pdf}
+  \includegraphics[width=0.9\linewidth, alt={Two histograms of pair swaps under 1,000 random question sets, with the observed value as an orange line far to the right: 28 for removal and 50 for re-keying.}]{fig_rq3.pdf}
   \caption{Pair swaps from the 106 wrong keys (orange line) against 1,000 random sets of the same
   size, difficulty-matched (dark) and unmatched (light). Left: removal. Right: re-keying to the top
   tier's consensus answer, where each random set is re-keyed to its own consensus alternative.}
@@ -538,7 +536,7 @@ do not measure how well other people use them (\cref{sec:discussion}).
   \centering
   \includegraphics[width=\linewidth, alt={Four strip plots of each model's probability on the official key against model accuracy. The first rises with model strength; the other three stay low but differ: all top models reject the key, a split consensus, and a two-way split.}]{fig_scenarios.pdf}
   \caption{The inspector's strip plot for four low-accuracy questions: each model's probability on
-  the official key against its macro accuracy, with the top 30 models in orange. A healthy hard
+  the official key against its macro accuracy, with the top 30 models in blue, as in the tool. A healthy hard
   question (left) rises with model strength. The other three all have negative 2PL discrimination and
   difficulty in the top 5\% of MMLU, so an IRT table ranks them alike, but their vote patterns differ:
   unanimous rejection (\emph{virology/93}, a wrong key), a strong but split consensus that is itself
