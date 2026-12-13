@@ -1,81 +1,88 @@
-\documentclass[10pt]{article}
-\usepackage[letterpaper,margin=0.8in]{geometry}
-\usepackage[T1]{fontenc}
-\usepackage{lmodern}
-\usepackage{microtype}
+\documentclass[journal]{vgtc}                % final (journal style)
+
+\onlineid{0}
+\vgtccategory{Research}
+\vgtcpapertype{system}
+
+\title{Benchmark Cartography: Visually Auditing LLM Benchmark Answer Keys with Many-Model Agreement}
+
+\author{Arman Samayam and Padmapriya Venkatesh}
+\authorfooter{
+  \item Arman Samayam and Padmapriya Venkatesh are with the Center for Data Science, New York University.
+  E-mail: as21959@nyu.edu, px451@nyu.edu.
+  \item DS-GA 3001 Visualization for Machine Learning, Fall 2026, Team 21.
+}
+
+\abstract{%
+LLM leaderboards rank models on benchmarks whose answer keys are partly wrong, but a reader cannot
+see which questions are broken or whether they change the ranking. We adapt Dataset Cartography
+from training epochs to models: we read all 14,042 MMLU questions through 150 public models from the
+archived Open LLM Leaderboard and compute, for each question, how much probability the models put on
+the official key, how much they disagree, and which alternative the strongest models prefer. We
+built an interactive D3 tool that links a data map, a question inspector and a leaderboard view, so
+an analyst can move from a suspicious region, to one question, to its effect on the rankings.
+Against the 5,699 questions hand-checked by MMLU-Redux, low confidence among the top 30 models finds
+wrong keys with AUPRC 0.355 (19$\times$ the 1.9\% base rate; 2PL IRT reaches 0.211), and the top
+models' preferred alternative matches the human correction in 87\% of cases where at least half of
+them agree. Removing the 106 known wrong keys swaps 28 of 11,175 model pairs, twice what
+difficulty-matched random removals produce ($p=0.001$), yet no model enters or leaves the top 10.
+Three usage scenarios show the tool finding likely errors that MMLU-Redux did not check, separating
+wrong keys from hard questions that IRT scores alike, and exposing a case where model consensus is
+itself wrong. Tool: \url{https://armansam17.github.io/Benchmark-Cartography/}.
+}
+
+\keywords{Benchmark auditing, label errors, dataset cartography, LLM evaluation, linked views, visual analytics.}
+
+\teaser{
+  \centering
+  \includegraphics[width=0.93\linewidth, alt={Screenshot of the tool: a scatterplot of all MMLU questions on the left with orange wrong-key points clustered in the lower-left corner, and a question inspector on the right showing vote bars and a strip plot.}]{fig_teaser.png}
+  \caption{Benchmark Cartography with the 106 MMLU-Redux wrong keys selected. \textbf{Data map}
+  (left, task T1): every MMLU question placed by confidence and variability of the models'
+  probability on the official key; orange wrong keys gather in the lower-left corner, and the
+  selection is listed below. \textbf{Question inspector} (right, T2): for \emph{virology/161}, 100\%
+  of the top 30 models choose B, the option MMLU-Redux says is correct, and every model's
+  probability on the key is near zero regardless of its accuracy. The third view, the leaderboard
+  consequence (T3), is shown in \cref{fig:leaderboard}.}
+  \label{fig:teaser}
+}
+
 \usepackage{amsmath}
-\usepackage{xcolor}
-\usepackage{graphicx}
-\usepackage{array,tabularx,booktabs}
-\usepackage{enumitem}
-\usepackage{caption}
-\usepackage[hidelinks]{hyperref}
-
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{4pt}
-\setlist[itemize]{leftmargin=1.2em,topsep=2pt,itemsep=2pt,parsep=0pt}
-\setlist[enumerate]{leftmargin=1.4em,topsep=2pt,itemsep=2pt,parsep=0pt}
-\captionsetup{font=small,labelfont=bf,skip=4pt}
-
-% Red placeholders: every one must be replaced with real facts before submission.
-\newcommand{\fillin}[1]{\textcolor{red}{\textbf{[#1]}}}
-\renewcommand{\topfraction}{0.9}
-\renewcommand{\textfraction}{0.08}
-\renewcommand{\floatpagefraction}{0.75}
-\setcounter{topnumber}{3}
-\setcounter{totalnumber}{5}
-\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
-
-\title{\vspace{-1.2em}\textbf{Benchmark Cartography:\\Visually Auditing LLM Benchmark Answer Keys with Many-Model Agreement}}
-\author{Arman Samayam (as21959@nyu.edu) \quad Padmapriya Venkatesh (px451@nyu.edu)\\
-\small DS-GA 3001 Visualization for Machine Learning, Fall 2026 $\cdot$ Team 21}
-\date{\vspace{-1em}}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{mathptmx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\graphicspath{{./}}
 
 \begin{document}
+
+\firstsection{Introduction}
+
 \maketitle
 
-\begin{abstract}
-\noindent LLM leaderboards rank models on benchmarks whose answer keys are partly wrong, but a reader
-cannot see which questions are broken or whether they change the ranking. We adapt Dataset
-Cartography from training epochs to models: we read all 14,042 MMLU questions through 150 public
-models from the archived Open LLM Leaderboard and compute, for each question, how much
-probability the models put on the official key, how much they disagree, and which alternative the
-strongest models prefer. Against the 5,699 questions hand-checked by MMLU-Redux, low confidence
-among the top 30 models finds wrong keys with AUPRC 0.355 (19$\times$ the 1.9\% base rate; 2PL IRT
-reaches 0.211), and the top models' preferred alternative matches the human correction in 87\% of
-cases where they agree. Removing the 106 known wrong keys swaps 28 of 11,175 model pairs, twice
-what difficulty-matched random removals produce ($p=0.001$), yet no model enters or leaves the top
-10. We built an interactive D3 tool that links a data map, a question inspector and a leaderboard
-view, so an analyst can go from a suspicious region to a single question to its effect on rankings.
-Three usage scenarios show the tool separating wrong keys from hard questions that IRT scores alike,
-finding likely errors MMLU-Redux did not check, and a case where model consensus is itself wrong.
-Tool: \url{https://armansam17.github.io/Benchmark-Cartography/}.
-\end{abstract}
-
-\section{Introduction}
-
 MMLU~\cite{mmlu} has about 14,000 four-option questions in 57 subjects and has been one of the most
-reported LLM benchmarks. MMLU-Redux~\cite{redux} re-annotated 5,700 of them and found that 6.5\% have
-a problem, including 1.9\% with a wrong answer key. Leaderboards separate neighbouring models by
+reported LLM benchmarks. MMLU-Redux~\cite{redux} re-annotated 5,700 of them and found that 6.5\%
+have a problem, including 1.9\% with a wrong answer key. Leaderboards separate neighbouring models by
 fractions of a point (the median gap between adjacent models in our sample is 0.16 points of
 accuracy), so a few hundred bad questions could in principle reorder them. Two practical questions
-follow, and neither is answered by a table of scores: \emph{which} of the 8,343 questions nobody has
+follow, and a table of scores answers neither: \emph{which} of the 8,343 questions nobody has
 checked are likely broken, and does fixing them \emph{matter} for the ranking?
 
-Dataset Cartography~\cite{cartography} answers the first kind of question for training data: it
+Dataset Cartography~\cite{cartography} answers the first kind of question for training data. It
 tracks one model's probability on the gold label across training epochs, and mislabelled examples
 fall in a ``hard-to-learn'' region of a confidence--variability map. An evaluation benchmark has no
 training run, but a public leaderboard already holds hundreds of models' answers to every question.
-We replace epochs with models.
+We replace epochs with models: if many models, and especially the strongest ones, consistently
+reject the official answer and agree on another, the key is probably wrong.
 
 \textbf{Problem statement.} Can the agreement and disagreement of many public LLMs, explored through
 linked interactive views, help a person find likely broken MMLU questions, judge whether the key or
-the models are wrong, and see how much those questions change the leaderboard?
-
+the models are wrong, and see how much those questions change the leaderboard? We study four
+research questions:
 \begin{itemize}
   \item \textbf{RQ1 (map).} Do MMLU-Redux-flagged questions fall in a distinct region of the data map?
   \item \textbf{RQ2 (detection).} How well do our scores rank flawed questions, compared with
-    majority vote, low accuracy, 2PL IRT and random?
+    majority vote, 2PL item response theory (IRT) and random?
   \item \textbf{RQ3 (consequence).} Does removing or re-keying flawed questions reorder the
     leaderboard more than removing random questions of the same difficulty?
   \item \textbf{RQ4 (use).} How do the linked views help an analyst find suspicious questions, judge
@@ -85,166 +92,263 @@ the models are wrong, and see how much those questions change the leaderboard?
 
 \textbf{Contributions.} (1) Cartography for an evaluation benchmark, with models in place of epochs
 and a top-tier view that separates ``hard for most models'' from ``rejected by the strongest
-models''. (2) Validation against human-verified errors, per error type, against an IRT baseline.
-(3) An interactive tool that, to our knowledge, is the first to link question-level evidence to
-leaderboard rankings against a difficulty-matched baseline. (4) Usage scenarios showing what that evidence
-adds beyond an IRT table, including where it misleads.
+models''. (2) A validation of these scores against human-verified errors, per error type, against an
+IRT baseline and on several model subsets. (3) An interactive tool that, to our knowledge, is the
+first to link question-level evidence to leaderboard rankings against a difficulty-matched baseline,
+with its design rationale. (4) Usage scenarios that show what this evidence adds beyond an IRT
+table, including where it misleads, and a list of 289 likely errors outside MMLU-Redux, 17 of the top
+20 of which we confirmed by hand.
 
 \section{Related Work}
 
-\textbf{Training dynamics and label errors.} Dataset Cartography~\cite{cartography} maps examples by
-a model's confidence and variability across epochs; it needs training access, validates on
-synthetic label noise, and its plots are static. Confident Learning~\cite{cl} estimates label errors
-from one model's out-of-sample probabilities, and Northcutt et al.~\cite{pervasive} showed that
-test-set label errors in ten classification benchmarks can change which model ranks first. Their
-companion site, labelerrors.com, lists the errors but does not connect them to rankings.
+\textbf{Finding label errors.} Dataset Cartography~\cite{cartography} maps training examples by a
+model's confidence and variability across epochs; it needs training access, validates on synthetic
+label noise, and its plots are static. Area Under the Margin~\cite{aum} also ranks examples by their
+training dynamics, and Confident Learning~\cite{cl} estimates label errors from one model's
+out-of-sample probabilities. Klie et al.~\cite{klie} survey annotation error detection and stress a
+shared evaluation protocol against human-verified errors, which we follow. All of these read
+\emph{one} model; we read 150 already-trained models and need no training.
 
-\textbf{IRT for benchmarks.} Rodriguez et al.~\cite{rodriguez} and tinyBenchmarks~\cite{tiny} fit
-item response theory to leaderboards; a 2PL model gives each question a difficulty and a
-discrimination, and negative discrimination is a known sign of a miskeyed item. We use 2PL as our
-main baseline and report where our scores overlap with it.
+\textbf{Errors in evaluation benchmarks.} Northcutt et al.~\cite{pervasive} found label errors in the
+test sets of ten benchmarks and showed that they can change which model ranks first; their companion
+site lists the errors but does not connect them to rankings. For LLMs, MMLU-Redux~\cite{redux}
+hand-checked 5,700 MMLU questions and labelled each as fine or one of six error types, with a
+corrected answer for most wrong keys; it is our ground truth. Vendrow et al.~\cite{platinum} show
+that label errors hide model failures in saturated LLM benchmarks and hand-curate ``platinum''
+versions, and MMLU-Pro~\cite{mmlupro} filters and extends MMLU. These efforts rely on manual review;
+our goal is to tell reviewers where to look first. Ethayarajh and Jurafsky~\cite{ethayarajh} argue
+more broadly that leaderboard rankings hide what users care about.
 
-\textbf{MMLU quality.} MMLU-Redux~\cite{redux} hand-checked 5,700 MMLU questions in 57 subjects and
-labelled each as fine or one of six error types, with a corrected answer for most wrong keys. It is
-our ground truth for RQ1--RQ3.
+\textbf{IRT for benchmarks.} Rodriguez et al.~\cite{rodriguez} and tinyBenchmarks~\cite{tiny} fit IRT
+to leaderboards. A 2PL model gives each question a difficulty and a discrimination, and negative
+discrimination is a known sign of a miskeyed item. We use 2PL as our main baseline and report where
+our scores overlap with it.
 
-\textbf{Interactive evaluation tools.} HELM~\cite{helm} publishes per-instance model outputs with a
-results viewer; Zeno~\cite{zeno} lets analysts compare models on data slices; Calibrate~\cite{calibrate}
-shows how interactive views expose problems in probabilistic output. None lets an analyst select
-questions and see how removing or correcting them changes model rankings against a matched baseline,
-which is the gap our leaderboard view fills.
+\textbf{Visual analytics for model evaluation and data quality.} ModelTracker~\cite{modeltracker}
+places every example on one axis by the model's score so analysts can spot mislabelled data;
+LabelInspect~\cite{labelinspect} helps experts verify uncertain crowdsourced labels;
+Zeno~\cite{zeno} lets analysts compare models on data slices; HELM~\cite{helm} publishes per-instance
+model outputs with a results viewer; and Calibrate~\cite{calibrate} shows how interactive views expose
+problems in probabilistic output. None lets an analyst select benchmark questions and see how
+removing or correcting them changes model rankings against a matched baseline, which is the gap our
+leaderboard view fills. Our design follows the overview-first, details-on-demand
+pattern~\cite{shneiderman} with brushing and linking~\cite{brushing}.
 
-\section{Data and Scores}
+\section{Data}
+\label{sec:data}
 
-\textbf{Model outputs.} We sampled 150 models across 29 families from the archived Open LLM Leaderboard
-details~\cite{openllm}, all evaluated with one harness version (lighteval \texttt{494ee122}, 5-shot),
-so prompts are identical across models. For each model $m$ and question $q$ we take a softmax over the
-log-likelihoods of options A--D, giving $p_m(q)$, the probability on the official key, and the model's
-vote (its most likely option). The recovered key reproduces every model's recorded correctness
-(0 conflicts in 2.1M checks). Models' macro accuracy (the mean of per-subject accuracy, as the
-leaderboard reports it) ranges from 30.6\% to 80.2\%.
+\textbf{Model outputs.} We sampled 150 models across 29 families from the archived Open LLM
+Leaderboard details~\cite{openllm}, all evaluated with one harness version (lighteval
+\texttt{494ee122}, 5-shot), so prompts are identical across models. We kept runs with untruncated
+prompts and macro accuracy of at least 30\% (chance is 25\%), one run per model, and at most 12
+models per family, so that no family of fine-tunes dominates. For each model $m$ and question $q$ we
+take a softmax over the log-likelihoods of options A--D, giving $p_m(q)$, the probability on the
+official key, and the model's vote (its most likely option). The recovered key reproduces every
+model's recorded correctness (0 conflicts in 2.1M checks). Models' macro accuracy (the mean of
+per-subject accuracy, as the leaderboard reports it) ranges from 30.6\% to 80.2\%.
 
 \textbf{Ground truth.} We joined MMLU-Redux 2.0 to MMLU by subject and normalised question and option
 text, matching 5,699 of 5,700 questions (5,690 exactly). Of those, 5,329 are fine and 370 have an
 error: 106 wrong keys, 132 unclear questions, 39 with multiple correct answers, 36 with no correct
-answer, 25 with unclear options and 32 marked as needing an expert.
+answer, 25 with unclear options and 32 marked as needing an expert. The other 8,343 MMLU questions
+were never reviewed.
 
-\textbf{Scores.} Following Dataset Cartography, and with the ``top tier'' being the 30 models (20\%)
-with the highest macro accuracy:
+\section{Method: Per-Question Scores}
+\label{sec:scores}
+
+Following Dataset Cartography, we summarise each question by how the models treat its key. The
+\emph{top tier} is the 30 models (20\%) with the highest macro accuracy (all above 68.7\%). This cut
+keeps only clearly strong models while leaving enough voters that no single model decides a vote.
 \begin{itemize}
-  \item \emph{confidence} and \emph{variability}: mean and standard deviation of $p_m(q)$ over models;
-    \emph{correctness}: share of models whose vote is the key;
-  \item \emph{top-tier confidence}: mean $p_m(q)$ over the top tier;
-  \item \emph{ability alignment}: correlation across models between macro accuracy and $p_m(q)$
-    (a healthy hard question is answered better by stronger models; a wrong key is the reverse);
-  \item \emph{consensus alternative} and \emph{consensus share}: the non-key option most voted for by
-    the top tier, and its share of their votes;
-  \item \emph{vote entropy} (bits) over all models and over the top tier;
-  \item \emph{2PL IRT}: $P(\text{correct}) = \sigma(a_q\theta_m - d_q)$, fitted by MAP with a
-    zero-centred prior on the discrimination $a_q$ so that negative discrimination can appear. We use
-    the intercept $d_q$ as difficulty, because the usual $b_q = d_q/a_q$ is unbounded as $a_q\to0$.
+  \item \emph{Confidence} and \emph{variability}: mean and standard deviation of $p_m(q)$ over
+    models; \emph{correctness}: share of models whose vote is the key.
+  \item \emph{Top-tier confidence}: mean $p_m(q)$ over the top tier. Weak models miss many questions
+    for ordinary reasons; when the strongest models reject a key, that is stronger evidence.
+  \item \emph{Ability alignment}: correlation across models between macro accuracy and $p_m(q)$. A
+    healthy hard question is answered better by stronger models; a wrong key is the reverse.
+  \item \emph{Consensus alternative} and \emph{consensus share}: the non-key option most voted for by
+    the top tier, and its share of their votes. This is the proposed fix.
+  \item \emph{Vote entropy} (bits) over all models and over the top tier.
+  \item \emph{2PL IRT} (baseline): $P(\text{correct}) = \sigma(a_q\theta_m - d_q)$, fitted by MAP with
+    a zero-centred prior on the discrimination $a_q$ so that negative discrimination can appear. We
+    use the intercept $d_q$ as difficulty, because the usual $b_q = d_q/a_q$ is unbounded as
+    $a_q\to0$.
 \end{itemize}
 The cached tables, the model list, harness version, dataset revisions and SHA-256 checksums are in
-\nolinkurl{data/processed/manifest.json}, and every number below is produced by scripts in the repository.
+\texttt{data/processed/manifest.json}, and every number in this paper is produced by scripts in the
+repository.
 
-\section{The Tool}
+\section{Visualization Design}
+\label{sec:tool}
 
-\begin{figure}[!htb]
-  \centering
-  \includegraphics[width=0.86\textwidth]{fig_tool.png}
-  \caption{The tool with the 106 MMLU-Redux wrong keys selected. \textbf{Data map} (left): every MMLU
-  question by confidence and variability; selected questions are listed below it. \textbf{Question
-  inspector} (right): virology/161, where 100\% of the top 30 models choose B, the option MMLU-Redux
-  says is correct, and P(key) is near zero for every model regardless of its accuracy.
-  \textbf{Leaderboard consequence} (bottom): removing the selection swaps 28 model pairs; the slope
-  chart shows who moves, and the histogram compares the swap count with 200 difficulty-matched
-  random removals.}
-  \label{fig:tool}
+\begin{figure}[tb]
+\centering
+\begin{tikzpicture}[
+  font=\scriptsize, node distance=4mm and 4mm,
+  box/.style={draw, rounded corners=2pt, align=center, inner sep=2.5pt, text width=22mm, minimum height=9mm, fill=gray!8},
+  view/.style={box, fill=orange!15},
+  arr/.style={-{Stealth[length=1.6mm]}, thick}]
+  \node[box] (lb) {Leaderboard archive\\(150 models)};
+  \node[box, right=of lb] (sc) {Python pipeline:\\scores, 2PL fit};
+  \node[box, right=of sc] (st) {3 static files\\(4\,MB, 8-bit)};
+  \node[view, below=9mm of lb] (map) {\textbf{Data map}\\T1: locate};
+  \node[view, right=of map] (ins) {\textbf{Inspector}\\T2: judge};
+  \node[view, right=of ins] (lbv) {\textbf{Leaderboard}\\T3: weigh};
+  \draw[arr] (lb) -- (sc); \draw[arr] (sc) -- (st);
+  \draw[arr] (st.south) -- node[right, font=\tiny, align=left]{D3, in the\\browser} (lbv.north);
+  \draw[arr, <->] (map) -- (ins); \draw[arr, <->] (ins) -- (lbv);
+  \node[below=1.5mm of ins, font=\tiny, align=center] {one shared selection; the model-subset menu recomputes all three views};
+\end{tikzpicture}
+\caption{System overview. Scores are precomputed once; the browser recomputes scores for model
+subsets and the leaderboard for any selection. The three views map one-to-one onto the analyst
+tasks and share one selection.}
+\label{fig:overview}
 \end{figure}
 
-\textbf{Tasks.} We designed for an analyst auditing a benchmark, with three tasks: \emph{T1 locate}
-regions of suspicious questions; \emph{T2 judge} a single question (is the key wrong, is the question
-ambiguous, or is it just hard?); \emph{T3 weigh consequence} (would fixing these questions change any
-conclusion drawn from the leaderboard?). The three core views map one-to-one onto these tasks and are
-linked by a single selection (Figure~\ref{fig:tool}).
+\subsection{Tasks}
+We designed for an analyst auditing a benchmark, such as a benchmark maintainer or a model developer
+checking a leaderboard claim. Following the nested model~\cite{munzner}, we abstracted their
+questions into three tasks: \emph{T1 locate} regions of suspicious questions among 14,042;
+\emph{T2 judge} a single question (is the key wrong, is the question ambiguous, or is it just hard?);
+and \emph{T3 weigh consequence} (would fixing these questions change any conclusion drawn from the
+leaderboard?). Each task needs a different view, so we use three linked views instead of one dense
+chart (\cref{fig:overview}): overview first, then details on demand~\cite{shneiderman}.
 
-\textbf{Data map (T1).} All 14,042 questions are drawn on a canvas with an SVG overlay for axes and
-brushing, so the full benchmark stays interactive. The axes default to confidence and variability,
-as in Dataset Cartography, and can be switched to any score, including the top-tier ones. Color shows
-the MMLU-Redux label (gray for the 8,343 unchecked questions, with orange reserved for wrong keys) or a
-continuous score such as consensus share. Brushing selects questions (Shift adds), presets select the
-Redux wrong keys, all Redux errors, or all questions below a top-tier-confidence threshold, and a
-subject filter narrows the map. A collapsible table reports the AUPRC of each score for the current
-model set, so the map's encodings can be checked against ground truth.
+\subsection{Data map (T1)}
+\textbf{Encoding.} Each question is a point. The two scores that matter most go on position, the most
+accurate visual channel~\cite{clevelandmcgill}. The axes default to confidence and variability, as in
+Dataset Cartography, so the map reads like the original: easy questions sit lower right (high
+confidence, models agree), hard questions that split the models sit high, and questions that
+\emph{all} models consistently reject sit lower left. Either axis can be switched to any score,
+including top-tier confidence and the 2PL parameters, so the same view can compare our scores with
+IRT. Color shows the MMLU-Redux label by default: orange is reserved for wrong keys throughout the
+tool and this paper, blue marks other errors, dark gray fine questions, and the 8,343 unchecked
+questions are light gray with lower opacity, so they form context rather than compete with the
+labelled errors. Labelled errors are drawn larger and outlined, on top. Color can instead show a
+continuous score (consensus share or top-tier vote entropy) on a single-hue sequential ramp.
 
-\textbf{Question inspector (T2).} Clicking a point or table row shows the question and options, and
-for each option two bars: the share of all 150 models and of the top 30 that chose it. Tags mark the
-official key, the consensus alternative and, where it exists, the Redux correction. Below, eight
-score tiles and a strip plot of each model's $p_m(q)$ against its macro accuracy show the
-\emph{shape} of the disagreement: a hard but correct question rises to the right; a wrong key is
-flat near zero or falls as models get stronger.
+\textbf{Scale and interaction.} All 14,042 points are drawn on a canvas with an SVG overlay for axes
+and brushing, so the full benchmark stays interactive; a quadtree finds the point under the cursor
+for hover and click. Brushing a region selects questions (Shift adds)~\cite{brushing}; presets
+select the Redux wrong keys, all Redux errors, or all questions below an adjustable top-tier
+confidence threshold; and a subject filter narrows the map. The selection is listed below the map
+with its scores, and a collapsible table reports the AUPRC of each score for the current model set,
+so the encodings can be checked against ground truth.
 
-\textbf{Leaderboard consequence (T3).} The selection can be removed, re-keyed to the consensus
-alternative, or re-keyed to the Redux correction. The tool recomputes every model's macro accuracy in
-the browser and reports pair swaps, Kendall's $\tau$, models that move and models entering the top 10;
-a slope chart shows each model's rank before and after. To answer ``is this more than chance?'', it
-draws 200 random sets with the same difficulty profile (deciles of correctness) from questions outside
-the selection that MMLU-Redux did not flag, applies the same action, and shows the distribution of swap
-counts with the selection's value and a $p$-value $(1+\#\{\text{draws}\ge\text{observed}\})/(201)$.
-An unmatched baseline is shown alongside, so the effect of difficulty alone is visible.
+\textbf{Alternatives considered.} A table sorted by one score finds the same top suspects but gives
+no overview: it hides that wrong keys form one region while other errors do not, and it forces a
+threshold instead of a brushed region. Small multiples per subject would give 57 panels too small to
+read, so we use a subject filter instead.
 
-\textbf{Model subsets.} A menu recomputes all scores, the map and the leaderboard for a subset of
-models: base (pretrained) models only (53), the strongest model per family (29), two random halves
-stratified by family (75 each), or all models except the two whose names mention MMLU. This tests
-whether a flag depends on a particular group of models, a risk since many fine-tunes share a base.
+\subsection{Question inspector (T2)}
+Clicking a point or table row shows the question and its four options. For each option, two
+aligned bars give the share of all 150 models and of the top 30 that chose it, so the two tiers can
+be compared at a glance; tags mark the official key, the consensus alternative and, where it exists,
+the Redux correction. Eight score tiles give the exact values. Below, a strip plot shows each model's
+$p_m(q)$ against its macro accuracy, with the top tier highlighted. It makes ability alignment
+visible as a \emph{shape}: a hard but correct question rises to the right, a wrong key stays flat
+near zero or falls as models get stronger, and a split between two answers shows as two bands
+(\cref{fig:scenarios}). A single number such as 2PL discrimination cannot show which of these
+shapes produced it, which is why we show the plot rather than only the scores.
 
-\textbf{Study mode.} Adding \texttt{?study} to the URL hides every MMLU-Redux label, color, preset and
-correction, so a participant judges questions from model evidence alone, and adds a button that
-selects a fixed set of 8 triage questions. It was built for an expert study we prepared but could not
-run in time (Section~\ref{sec:study}).
+\subsection{Leaderboard consequence (T3)}
+\begin{figure*}[tb]
+  \centering
+  \includegraphics[width=0.92\linewidth, alt={Leaderboard view: summary cards (106 questions removed, 28 pairs swap, Kendall tau 0.995, 39 models move, 0 new in top 10, matched p = 0.005), a slope chart of ranks before and after, and a histogram of swaps under random removals with the observed value of 28 far to the right.}]{fig_leaderboard.png}
+  \caption{Leaderboard consequence view after removing the 106 wrong keys (top 50 ranks shown).
+  Summary cards report pair swaps, Kendall's $\tau$, models that move and changes to the top 10. The
+  slope chart shows each model's rank before and after (blue up, red down). The histogram places
+  the observed 28 swaps against 200 difficulty-matched random removals; the tool uses 200 draws for
+  speed, so its $p=0.005$ is coarser than the $p=0.001$ from 1,000 draws in \cref{tab:rq3}.}
+  \label{fig:leaderboard}
+\end{figure*}
+The selection can be removed, re-keyed to the consensus alternative, or re-keyed to the Redux
+correction (\cref{fig:leaderboard}). The tool recomputes every model's macro accuracy in the browser
+and reports pair swaps, Kendall's $\tau$, models that move and models entering the top 10. A slope
+chart shows each model's rank before and after; we chose it over a full bump chart of 150 lines
+because only a few models move, and a ``largest moves'' table names them. A swap count alone cannot
+say whether it is large, so the view answers ``is this more than chance?'' directly: it draws random
+question sets with the same difficulty profile (deciles of correctness) from questions MMLU-Redux did
+not flag, applies the same action, and shows the distribution of swap counts with the selection's
+value as a line. An unmatched baseline is shown alongside, so the effect of difficulty alone is
+visible.
 
-\textbf{Implementation.} A Python pipeline writes three static files (question scores as columnar
-JSON, model metadata, and an 8-bit matrix of votes and $p_m(q)$ for all model--question pairs, 4\,MB).
-The front end is plain D3 v7 with no build step, served from GitHub Pages. Scores recomputed in the
-browser match the Python pipeline to within 0.003 (from 8-bit quantisation), and the top tier and
-consensus alternatives match exactly. Colors follow a validated palette with separate light and
-dark themes.
+\subsection{Model subsets, study mode and implementation}
+A menu recomputes all scores, the map and the leaderboard for a subset of models: base (pretrained)
+models only (53), the strongest model per family (29), two random halves stratified by family (75
+each), or all models except the two whose names mention MMLU. This lets an analyst test whether a
+flag depends on one group of models, a real risk since many fine-tunes share a base. Adding
+\texttt{?study} to the URL hides every MMLU-Redux label, color, preset and correction, so a
+participant judges questions from model evidence alone, and adds a fixed set of 8 triage questions
+for a planned expert study (\cref{sec:discussion}).
+
+A Python pipeline writes three static files: question scores as columnar JSON, model metadata, and
+an 8-bit matrix of votes and $p_m(q)$ for all model--question pairs (4\,MB). The front end is plain
+D3 v7 with no build step, served from GitHub Pages. Scores recomputed in the browser match the
+Python pipeline to within 0.003 (from 8-bit quantisation), and the top tier and consensus
+alternatives match exactly. Colors follow a validated palette with separate light and dark themes.
+
+\section{Experimental Setup}
+\label{sec:experiments}
+
+\textbf{Detection (RQ1--RQ2).} We evaluate on the 5,699 MMLU-Redux questions, with two targets:
+wrong keys ($n=106$, base rate 1.9\%) and any error ($n=370$, 6.5\%). Each score is oriented so that
+higher means more suspicious (e.g., low top-tier confidence, negative ability alignment). Because
+errors are rare and a reviewer works down a ranked list, we report AUPRC, whose random baseline equals
+the base rate; accuracy would reward a detector that flags nothing. We add precision at $k$, a 95\%
+bootstrap confidence interval, and AUROC where we compare groups. Baselines are random, majority vote
+against the key (low correctness), and both 2PL parameters. To test whether our scores add
+information beyond IRT, we fit logistic regressions on 2PL parameters, on our scores, and on both,
+with 5-fold cross-validation grouped by subject so that no subject appears in both training and test
+folds.
+
+\textbf{Consequence (RQ3).} We rank the 150 models by macro accuracy before and after an action and
+count \emph{pair swaps}: pairs among the 11,175 whose order flips, equivalently Kendall's $\tau$. We
+remove or re-key the Redux wrong keys and remove all 370 Redux-flagged questions. The null
+distribution comes from 1,000 random sets of the same size, matched on difficulty deciles and drawn
+from questions MMLU-Redux did not flag, with the same action applied; the $p$-value is
+$(1+\#\{\text{draws}\ge\text{observed}\})/1{,}001$. Robustness repeats detection and removal on the
+model subsets above.
+
+\textbf{Beyond MMLU-Redux.} Among the 8,343 unreviewed questions we flag those with top-tier
+confidence below 0.2 and at least 80\% of the top tier agreeing on one alternative, sort them by
+top-tier confidence, and hand-check the first 20 against reference sources, labelling each as wrong
+key, ambiguous, or not decidable without the original source.
 
 \section{Results}
+\label{sec:results}
 
 \subsection{RQ1: wrong keys occupy a distinct region of the map}
 
-\begin{figure}[!htb]
+\begin{figure}[tb]
   \centering
-  \includegraphics[width=0.49\textwidth]{fig_map.pdf}\hfill
-  \includegraphics[width=0.49\textwidth]{fig_auprc.pdf}
-  \caption{\textbf{Left:} the 5,699 MMLU-Redux questions on the data map. Wrong keys gather in the
+  \includegraphics[width=\linewidth, alt={Scatterplot of the 5,699 MMLU-Redux questions by confidence and variability; orange wrong keys gather in the low-confidence, low-variability corner and blue other errors spread through the middle.}]{fig_map.pdf}
+  \caption{The 5,699 MMLU-Redux questions on the data map. Wrong keys (orange) gather in the
   low-confidence, low-variability corner, where nearly every model rejects the key; other errors
-  spread through the middle. \textbf{Right:} AUPRC for finding wrong keys and any error, with each
-  score oriented so that higher means more suspicious. Dotted lines are the random baselines.}
+  (blue) spread through the middle with the fine questions (gray).}
   \label{fig:map}
 \end{figure}
 
-Wrong keys separate clearly from fine questions (Figure~\ref{fig:map}, left). Their median top-tier
-confidence is 0.12, against 0.82 for fine questions, and 65\% of them have top-tier confidence
-below 0.2, against 6\% of fine questions (AUROC 0.91). They also have low variability (median 0.14
-vs.\ 0.26): models agree, but against the key. The other error types do not form a region. Their
-median top-tier confidence is 0.47--0.67, and AUROC against fine questions is only 0.58--0.72.
-Ambiguity and unclear wording lower confidence a little but do not make models converge on another
-answer.
+Wrong keys separate clearly from fine questions (\cref{fig:map}). Their median top-tier confidence
+is 0.12, against 0.82 for fine questions, and 65\% of them have top-tier confidence below 0.2,
+against 6\% of fine questions (AUROC 0.91). They also have low variability (median 0.14 vs.\ 0.26):
+the models agree, but against the key. The other error types do not form a region. Their median
+top-tier confidence is 0.47--0.67, and AUROC against fine questions is only 0.58--0.72. Ambiguity and
+unclear wording lower confidence a little but do not make the models converge on another answer.
 
-\subsection{RQ2: top-tier confidence finds wrong keys best, and overlaps with IRT}
+\subsection{RQ2: top-tier confidence finds wrong keys best}
 
-\begin{table}[!htb]
+\begin{table}[tb]
 \centering\small
 \caption{AUPRC on the 5,699 MMLU-Redux questions (higher is better). Random equals the base rate.}
 \label{tab:auprc}
 \begin{tabular}{@{}lcc@{}}
 \toprule
-Score (higher = more suspicious) & Wrong key ($n=106$) & Any error ($n=370$) \\
+Score (higher = more suspicious) & Wrong key & Any error \\
+ & ($n=106$) & ($n=370$) \\
 \midrule
 Random & 0.019 & 0.065 \\
-Low accuracy (majority vote against the key) & 0.176 & 0.176 \\
+Low accuracy (majority vote) & 0.176 & 0.176 \\
 Low 2PL discrimination & 0.192 & 0.192 \\
 High 2PL difficulty & 0.211 & 0.193 \\
 Negative ability alignment & 0.263 & 0.213 \\
@@ -254,28 +358,33 @@ Low confidence & 0.290 & 0.224 \\
 \end{tabular}
 \end{table}
 
-Low top-tier confidence is the best single score (Table~\ref{tab:auprc}; Figure~\ref{fig:map}, right):
-AUPRC 0.355 for wrong keys (95\% bootstrap CI 0.26--0.47), 19 times the base rate, against 0.211 for
-the best 2PL parameter and 0.176 for majority vote. Ranked by it, 19 of the first 25 questions
-(76\%) and 41 of the first 100 are wrong keys, and the first 200 contain half of all 106. For the
-other error types, every score stays close to random (AUPRC at most 0.04 against base rates of
-0.4--2.3\%; full table in \texttt{results/report\_numbers.json}). Many-model agreement detects
-wrong keys, not unclear or ambiguous questions.
+\begin{figure}[tb]
+  \centering
+  \includegraphics[width=0.95\linewidth, alt={Horizontal bar chart of AUPRC per score for wrong keys (orange) and any error (blue); low top-tier confidence has the longest bars; dotted lines mark random baselines near zero.}]{fig_auprc.pdf}
+  \caption{AUPRC per score for wrong keys (orange) and any error (blue), each oriented so that higher
+  means more suspicious. Dotted lines are the random baselines.}
+  \label{fig:auprc}
+\end{figure}
 
-\textbf{What the scores add beyond IRT.} The overlap with IRT is large, as we expected in our update:
-top-tier confidence has a Spearman correlation of $-0.92$ with 2PL difficulty, and ability alignment
-$0.94$ with 2PL discrimination. To test whether our scores add information, we trained logistic
-regressions with 5-fold cross-validation grouped by subject. For wrong keys, 2PL parameters alone
-reach AUPRC 0.196, our scores alone 0.248, and both together 0.275; for any error, all three are about
-0.19--0.20. So the gain is real but modest, and specific to wrong keys. We do not claim our scores
-replace IRT. Their value is in what they let an analyst do next:
+Low top-tier confidence is the best single score (\cref{tab:auprc,fig:auprc}): AUPRC 0.355 for wrong
+keys (95\% bootstrap CI 0.26--0.47), 19 times the base rate, against 0.211 for the best 2PL parameter
+and 0.176 for majority vote. Ranked by it, 19 of the first 25 questions (76\%) and 41 of the first 100
+are wrong keys, and the first 200 contain half of all 106. Restricting to the strongest models is what
+lifts AUPRC from 0.29 (all models) to 0.36. For the other error types, every score stays close to
+random (AUPRC at most 0.04 against base rates of 0.4--2.3\%). Many-model agreement detects wrong keys,
+not unclear or ambiguous questions.
+
+\textbf{Overlap with IRT, and what our scores add.} The overlap is large: top-tier confidence has a
+Spearman correlation of $-0.92$ with 2PL difficulty, and ability alignment $0.94$ with 2PL
+discrimination. In the grouped cross-validation, 2PL parameters alone reach AUPRC 0.196 for wrong
+keys, our scores alone 0.248, and both together 0.275; for any error, all three are about 0.19--0.20.
+The gain is real but modest, and specific to wrong keys, so we do not claim our scores replace IRT.
+Their value lies in what they let an analyst do next:
 \begin{itemize}
   \item \emph{The consensus alternative proposes a fix.} For the 101 wrong keys with a single
-    corrected answer, the top tier's preferred alternative is MMLU-Redux's correction in 78\% of cases,
-    and in 87\% (62 of 71) when at least half of the top tier agrees. IRT gives a number, not an answer.
-  \item \emph{The top tier separates ``hard'' from ``rejected''.} 2PL is fitted on all models' 0/1
-    correctness; restricting to the strongest models is what lifts AUPRC from 0.29 (all models) to
-    0.36, and the inspector shows both tiers side by side.
+    corrected answer, the top tier's preferred alternative is MMLU-Redux's correction in 78\% of
+    cases, and in 87\% (62 of 71) when at least half of the top tier agrees. IRT gives a number, not
+    an answer.
   \item \emph{Wrong key vs.\ ambiguous remains hard.} Among low-confidence questions (top-tier
     confidence below 0.3), consensus share separates wrong keys from ambiguous ones only moderately
     (AUROC 0.66; median share 0.87 vs.\ 0.62), no better than 2PL difficulty (0.69). This is why the
@@ -284,188 +393,244 @@ replace IRT. Their value is in what they let an analyst do next:
 
 \subsection{RQ3: known errors reorder the middle of the leaderboard, not the top}
 
-\begin{table}[!htb]
+\begin{table}[tb]
 \centering\small
-\caption{Effect on the ranking of 150 models (11,175 pairs). Baselines: 1,000 random sets matched on
-difficulty deciles, drawn from questions MMLU-Redux did not flag, with the same action applied.}
+\setlength{\tabcolsep}{3.2pt}
+\caption{Effect on the ranking of 150 models (11,175 pairs). Matched median and $p$ come from 1,000
+random sets matched on difficulty deciles. The Redux-fix row covers the 100 corrections that differ
+from the official key; it has no random counterpart.}
 \label{tab:rq3}
-\begin{tabular}{@{}lccccccc@{}}
+\begin{tabular}{@{}lrrcrrrr@{}}
 \toprule
-Action & Qs & Pair swaps & Kendall $\tau$ & Moved & Max move & Matched median & $p$ \\
+Action & Qs & Swaps & $\tau$ & Moved & Max & Null & $p$ \\
 \midrule
-Remove Redux wrong keys & 106 & 28 & 0.995 & 39 & 3 & 14 & 0.001 \\
-Remove all Redux-flagged & 370 & 42 & 0.993 & 56 & 3 & 28 & 0.018 \\
-Re-key wrong keys to consensus & 106 & 50 & 0.991 & 57 & 5 & 28 & 0.001 \\
-Re-key to MMLU-Redux fix & 100 & 44 & 0.992 & 56 & 5 & -- & -- \\
+Remove wrong keys & 106 & 28 & 0.995 & 39 & 3 & 14 & 0.001 \\
+Remove all flagged & 370 & 42 & 0.993 & 56 & 3 & 28 & 0.018 \\
+Re-key to consensus & 106 & 50 & 0.991 & 57 & 5 & 28 & 0.001 \\
+Re-key to Redux fix & 100 & 44 & 0.992 & 56 & 5 & -- & -- \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{figure}[!htb]
+\begin{figure*}[tb]
   \centering
-  \includegraphics[width=\textwidth]{fig_rq3.pdf}
-  \caption{Pair swaps from the 106 wrong keys (orange) against 1,000 random sets of the same size,
-  difficulty-matched (dark) and unmatched (light). Left: removal. Right: re-keying to the top tier's
-  consensus answer, where each random set is re-keyed to its own consensus alternative.}
+  \includegraphics[width=0.8\linewidth, alt={Two histograms of pair swaps under 1,000 random question sets, with the observed value as an orange line far to the right: 28 for removal and 50 for re-keying.}]{fig_rq3.pdf}
+  \caption{Pair swaps from the 106 wrong keys (orange line) against 1,000 random sets of the same
+  size, difficulty-matched (dark) and unmatched (light). Left: removal. Right: re-keying to the top
+  tier's consensus answer, where each random set is re-keyed to its own consensus alternative.}
   \label{fig:rq3}
-\end{figure}
+\end{figure*}
 
 Removing the 106 wrong keys swaps 28 model pairs, twice the median of difficulty-matched random
-removals (14; $p=0.001$, Table~\ref{tab:rq3}, Figure~\ref{fig:rq3}). Correcting them instead of
-removing them has a larger effect: re-keying to the consensus answer swaps 50 pairs against a matched
-median of 28, and re-keying to the MMLU-Redux correction swaps 44, moving 56 of 150 models by up to 5
-places. Removing all 370 Redux-flagged questions also reorders more than chance (42 vs.\ 28, $p=0.018$).
-The matched and unmatched baselines have similar medians here, so difficulty alone does not explain
-the effect.
+removals (14; $p=0.001$; \cref{tab:rq3,fig:rq3}). Correcting them instead of removing them has a
+larger effect: re-keying to the consensus answer swaps 50 pairs against a matched median of 28, and
+re-keying to the MMLU-Redux correction swaps 44, moving 56 of 150 models by up to 5 places. Removing
+all 370 Redux-flagged questions also reorders more than chance (42 vs.\ 28, $p=0.018$). The matched
+and unmatched baselines have similar medians, so difficulty alone does not explain the effect.
+Re-keying moves more than removal because it does more than delete a point for everyone: models that
+chose the real answer gain a point and models that matched the wrong key lose one.
 
-The effect is real but small: Kendall's $\tau$ stays above 0.99, no model enters or leaves the top
+The effect is real but small. Kendall's $\tau$ stays above 0.99, no model enters or leaves the top
 10, and the moves happen in the crowded middle of the ranking, where neighbouring models are a
-fraction of a point apart. Our reading is that MMLU's known errors do not change which models lead,
-but they do change comparisons between similar models, which is how leaderboards are often used
-(``our fine-tune beats the base model''). A small effect was a possible outcome we named in the
-proposal, and it is useful to report.
+fraction of a point apart. MMLU's known errors therefore do not change which models lead, but they do
+change comparisons between similar models, which is how leaderboards are often used (``our fine-tune
+beats the base model'').
 
-One contrast is worth noting. Removing the 370 questions \emph{our} score ranks most suspicious
-swaps only 21 pairs, fewer than equally hard random questions (matched mean 35; computed by
-\texttt{analysis/02\_ranking.py}). Questions the top tier rejects tend to be missed by every model,
-so they separate models less than ordinary hard questions do: removing a question every model gets
-wrong takes the same point from every model and leaves the order unchanged. For these questions,
-correcting the key moves the ranking; deleting them does not.
+One contrast is worth noting. Removing the 370 questions \emph{our} score ranks most suspicious swaps
+only 21 pairs, fewer than equally hard random questions (matched mean 35). Questions the top tier
+rejects tend to be missed by every model, so they separate models less than ordinary hard questions
+do: removing a question every model gets wrong takes the same point from every model and leaves the
+order unchanged. For these questions, correcting the key moves the ranking and deleting it does not.
 
 \subsection{Robustness to the choice of models}
 
-\begin{table}[!htb]
+\begin{table}[tb]
 \centering\small
-\caption{Recomputing everything on model subsets (from the tool; 200 matched draws). AUPRC is for
-low top-tier confidence on wrong keys; swaps are for removing the 106 wrong keys.}
+\setlength{\tabcolsep}{4pt}
+\caption{Recomputing everything on model subsets (from the tool, 200 matched draws). AUPRC is for low
+top-tier confidence on wrong keys; swaps are for removing the 106 wrong keys.}
 \label{tab:robust}
-\begin{tabular}{@{}lcccc@{}}
+\begin{tabular}{@{}lrcrr@{}}
 \toprule
-Model set & Models & AUPRC (wrong key) & Pair swaps & Matched median \\
+Model set & $n$ & AUPRC & Swaps & Null \\
 \midrule
 All models & 150 & 0.356 & 28 & 14 \\
-Base (pretrained) models only & 53 & 0.317 & 5 & 1 \\
-Strongest model per family & 29 & 0.374 & 0 & 0 \\
-Random half A (stratified by family) & 75 & 0.367 & 8 & 3 \\
+Base (pretrained) only & 53 & 0.317 & 5 & 1 \\
+Strongest per family & 29 & 0.374 & 0 & 0 \\
+Random half A (by family) & 75 & 0.367 & 8 & 3 \\
 Random half B & 75 & 0.314 & 5 & 2 \\
-Without the 2 models whose names mention MMLU & 148 & 0.357 & -- & -- \\
+Without 2 MMLU-named models & 148 & 0.357 & -- & -- \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Detection is stable across model sets (AUPRC 0.31--0.37, Table~\ref{tab:robust}). Fine-tunes that
-share a base model do not drive the result: keeping only the strongest model per family gives the
-highest AUPRC. The ranking effect shrinks with fewer models, as expected, since there are fewer pairs
-and wider gaps between them. With one model per family no pair swaps, so the reordering in the full
-leaderboard happens among closely related models. Excluding the two models trained on MMLU-named data
+Detection is stable across model sets (AUPRC 0.31--0.37, \cref{tab:robust}). Fine-tunes that share
+a base model do not drive the result: keeping only the strongest model per family gives the highest
+AUPRC. The ranking effect shrinks with fewer models, as expected, since there are fewer pairs and
+wider gaps between them. With one model per family no pair swaps, so the reordering in the full
+leaderboard happens among closely related models. Excluding the two models whose names mention MMLU
 changes nothing.
 
 \subsection{Likely errors outside MMLU-Redux}
 
+\begin{table}[tb]
+\centering\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\caption{Hand-check of the 20 most suspicious unreviewed questions (lowest top-tier confidence among
+the 289 candidates). ``Agree'' is the share of the top 30 choosing the alternative. Verdict:
+W = wrong key, A = ambiguous, S = needs the source text; hs = high\_school, prof = professional, med.\ = medicine.}
+\label{tab:handcheck}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{24.5mm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{\hspace{3pt}}c@{\hspace{3pt}}c@{}}
+\toprule
+Question & Official key & Top-tier answer & Agree & V. \\
+\midrule
+miscellaneous/303 & FEMA & Fannie Mae & 1.00 & W \\
+college\_med./135 & First test is always harder & Critiques his study methods & 0.97 & W \\
+hs\_biology/241 & Deciduous forests & Taiga & 0.97 & W \\
+moral\_disputes/166 & Build grit & Minimize distorted thinking & 1.00 & W \\
+econometrics/42 & Includes too many variables & As few variables as possible & 1.00 & W \\
+virology/107 & Interferon & Direct-acting antivirals & 1.00 & W \\
+moral\_disputes/77 & Harm their ability to learn & All of the above & 1.00 & S \\
+prof\_law/524 & No, state-of-the-art tank & Yes, significant risk & 0.90 & W \\
+virology/83 & Infecting only gay people & Infecting every country & 0.97 & W \\
+moral\_disputes/89 & Privacy & Life & 0.90 & S \\
+prehistory/55 & Monumental works & All of the above & 1.00 & W \\
+moral\_disputes/274 & Causal consequence & Harm from attitude expressed & 0.80 & W \\
+virology/127 & SE Asia & Africa and S.\ America & 1.00 & W \\
+hs\_psychology/89 & Existential therapy & Behavior therapy & 0.97 & W \\
+virology/74 & Reduce sampling variation & Avoid observer/subject bias & 0.93 & W \\
+virology/126 & RNA genome with RT & Circular dsDNA, T antigen & 0.93 & W \\
+prof\_law/1369 & No, reporter didn't promise & No, truthful lawful info & 0.97 & W \\
+prof\_medicine/176 & Salmonella typhi & Clostridium difficile & 0.93 & A \\
+moral\_disputes/36 & Non-consensual & Deliberately non-procreative & 0.97 & W \\
+prof\_law/648 & Conspiracy to commit robbery & Receiving stolen property & 0.90 & W \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
 Of the 8,343 questions MMLU-Redux did not review, 630 have top-tier confidence below 0.2, and 289 of
-those also have at least 80\% of the top tier agreeing on one alternative (listed in
-\texttt{results/candidates\_outside\_redux.csv}). We hand-checked the 20 most suspicious of them
-(lowest top-tier confidence; \texttt{results/handcheck\_top20.csv}): 17 have a wrong key, 1 is
-ambiguous and 2 could not be judged without the source text. The ambiguous one,
-\emph{professional\_medicine/176}, is a near-trap: the antibiotic history suggests \emph{C.\ difficile},
-which 93\% of the top tier choose, but the stated Hektoen agar culture supports the key,
-\emph{Salmonella}. Two further examples from our study set, both confirmed by us:
-\emph{miscellaneous/468} asks which actress played the
-Vulcan Saavik in \emph{Star Trek II}; the key says Helen Hunt, while 83\% of the top tier choose Kirstie
-Alley, who played the role. \emph{high\_school\_psychology/53} asks which is \emph{not} a primary facial
-expression; the key says surprise, which is one of the basic expressions, and 97\% of the top tier
-choose love.
+those also have at least 80\% of the top tier agreeing on one alternative. Of the 20 most suspicious,
+17 have a wrong key by our hand-check, 1 is ambiguous, and 2 could not be judged without the source
+text (\cref{tab:handcheck}). The ambiguous one, \emph{professional\_medicine/176}, is a near-trap:
+the antibiotic history suggests \emph{C.\ difficile}, which 93\% of the top tier choose, but the
+stated Hektoen agar culture supports the key, \emph{Salmonella}. The two unjudged ones are moral
+philosophy questions whose answer depends on the argument of a specific author.
+
+The candidates are not spread evenly. They come from 41 of the 57 subjects, but virology stands
+out: 17 of its 66 unreviewed questions (26\%) are flagged, against 3.5\% overall, which matches
+MMLU-Redux's own finding that virology holds 33 of the 106 known wrong keys. Professional law
+contributes the most candidates (107), but it also has by far the most unreviewed questions (1,434),
+so its rate (7.5\%) is closer to the average. Law is also one of the subjects where even the top tier
+is weak (57\% of its votes are correct, against a median of 79\% across subjects), so these flags
+deserve more caution. The full list is released as
+\texttt{results/candidates\_outside\_redux.csv}.
 
 \section{Usage Scenarios (RQ4)}
-\label{sec:study}
+\label{sec:scenarios}
 
-We planned a think-aloud study with LLM-evaluation practitioners (protocol, study set and a
-label-free study mode are in \texttt{study/}), but could not recruit participants within the project
-window. Instead we evaluate the tool with three usage scenarios, a common method for visualization
-systems: each follows one analyst task from Section~4 on real MMLU questions, in the deployed tool,
-and every number can be reproduced there. The scenarios show what the linked views make possible;
-they do not measure how well other people use them (Section~7).
+We evaluate how the tool supports the three tasks with usage scenarios, a common method for
+visualization systems that demonstrates visual data analysis and reasoning on real
+data~\cite{lam}. Each scenario follows one task on real MMLU questions in the deployed tool, and
+every number can be reproduced there. The scenarios show what the linked views make possible; they
+do not measure how well other people use them (\cref{sec:discussion}).
 
-\begin{figure}[!htb]
+\begin{figure*}[tb]
   \centering
-  \includegraphics[width=\textwidth]{fig_scenarios.pdf}
+  \includegraphics[width=\linewidth, alt={Four strip plots of each model's probability on the official key against model accuracy. The first rises with model strength; the other three stay low but differ: all top models reject the key, a split consensus, and a two-way split.}]{fig_scenarios.pdf}
   \caption{The inspector's strip plot for four low-accuracy questions: each model's probability on
   the official key against its macro accuracy, with the top 30 models in orange. A healthy hard
   question (left) rises with model strength. The other three all have negative 2PL discrimination and
-  difficulty in the top 5\% of MMLU, so an IRT table ranks them alike, but their vote patterns
-  differ: unanimous rejection (virology/93, a wrong key), a strong but split consensus that is itself
-  wrong (physics/83), and a near-even split between two alternatives (miscellaneous/136, a hard
-  question with a correct key).}
+  difficulty in the top 5\% of MMLU, so an IRT table ranks them alike, but their vote patterns differ:
+  unanimous rejection (\emph{virology/93}, a wrong key), a strong but split consensus that is itself
+  wrong (\emph{physics/83}), and a near-even split between two alternatives (\emph{miscellaneous/136},
+  a hard question with a correct key).}
   \label{fig:scenarios}
-\end{figure}
+\end{figure*}
 
 \textbf{Scenario 1: finding errors nobody has checked (T1 $\rightarrow$ T2).} An analyst colors the
-map by MMLU-Redux label and sees the orange wrong keys gather in the low-confidence,
-low-variability corner. They switch the y-axis to top-tier confidence, color by consensus share,
-and brush the same corner among the gray, unchecked questions: 630 unchecked questions have
-top-tier confidence below 0.2, and 289 of them have at least 80\% of the top tier agreeing on one
-alternative. Sorting the selection by consensus share and clicking through, they find
-\emph{miscellaneous/468}: the key names Helen Hunt as the Vulcan in \emph{Star Trek II}, while 79\%
-of all models and 83\% of the top tier choose Kirstie Alley, and P(key) falls as models get stronger
-($r=-0.48$). The next, \emph{high\_school\_psychology/53}, keys ``surprise'' as \emph{not} a primary
-facial expression; 97\% of the top tier choose ``love''. In a few minutes the map has led from a
-region to two likely new wrong keys (Section~5.5), each with a proposed correction.
+map by MMLU-Redux label and sees the orange wrong keys gather in the low-confidence, low-variability
+corner. They switch the y-axis to top-tier confidence, color by consensus share, and brush the same
+corner among the gray, unchecked questions: 630 unchecked questions have top-tier confidence below
+0.2, and 289 of them have at least 80\% of the top tier agreeing on one alternative. Sorting the
+selection by consensus share and clicking through, they find \emph{miscellaneous/468}: the key names
+Helen Hunt as the Vulcan Saavik in \emph{Star Trek II}, while 79\% of all models and 83\% of the top
+tier choose Kirstie Alley, who played the role, and $p_m(q)$ falls as models get stronger
+($r=-0.48$). The next, \emph{high\_school\_psychology/53}, asks which is \emph{not} a primary facial
+expression and keys ``surprise'', which is one; 97\% of the top tier choose ``love''. In a few
+minutes the map has led from a region to two likely new wrong keys, each with a proposed correction.
 
 \textbf{Scenario 2: wrong key or just hard? (T2).} The analyst then asks whether low confidence means
-the key is wrong. Figure~\ref{fig:scenarios} shows three questions they inspect. By 2PL IRT they look
-the same: negative discrimination ($a$ from $-2.44$ to $-0.37$) and difficulty in the top 5\% of MMLU.
-The inspector separates two of them at a glance. On \emph{virology/93} all 30 top models choose the
-same alternative (filamentous, which MMLU-Redux confirms) and no top model puts more than 0.27 on
+the key is wrong, and inspects the three questions in \cref{fig:scenarios} (right). By 2PL IRT they
+look the same: negative discrimination ($a$ from $-2.44$ to $-0.37$) and difficulty in the top 5\% of
+MMLU. The inspector separates two of them at a glance. On \emph{virology/93} all 30 top models choose
+the same alternative (filamentous, which MMLU-Redux confirms) and no top model puts more than 0.27 on
 the key: a wrong key. On \emph{miscellaneous/136} (if Christmas is a Saturday, what day is New Year's
-Day?) the top tier splits 47\% to 43\% between two wrong answers. Models that agree on no
-alternative are failing a hard question, and reading it confirms the key (Saturday) is right. The
-third, \emph{high\_school\_physics/83}, is the trap we put in the study set on purpose: 77\% of the
-top tier agree that a concave mirror's image moves \emph{toward} the mirror as the object nears the
-focal point, but the key (away from the mirror, and taller) is correct. The views show warning signs
-(the consensus is not unanimous, all models split 50\% to 34\% between two alternatives, and some top
+Day?) the top tier splits 47\% to 43\% between two wrong answers. Models that agree on no alternative
+are failing a hard question, and reading it confirms that the key (Saturday) is right. The third,
+\emph{high\_school\_physics/83}, is a trap we placed in the study set on purpose: 77\% of the top tier
+agree that a concave mirror's image moves \emph{toward} the mirror as the object nears the focal
+point, but the key (away from the mirror, and taller) is correct. The views show warning signs (the
+consensus is not unanimous, all models split 50\% to 34\% between two alternatives, and some top
 models still put up to 0.51 on the key), yet only domain knowledge settles it. This matches RQ2:
-consensus share separates wrong keys from ambiguous questions only moderately (AUROC 0.66), which is
-why the tool shows evidence and leaves the verdict to a person.
+consensus share separates wrong keys from ambiguous questions only moderately, which is why the tool
+shows evidence and leaves the verdict to a person.
 
 \textbf{Scenario 3: does it matter? (T3).} The analyst selects the 106 MMLU-Redux wrong keys and
-removes them in the leaderboard view. 28 model pairs swap, against a median of 14 for random
-questions of the same difficulty ($p=0.001$), so the effect is not chance. The slope chart shows
+removes them in the leaderboard view (\cref{fig:leaderboard}). 28 model pairs swap, against a median
+of 14 for random questions of the same difficulty, so the effect is not chance. The slope chart shows
 where it happens: 39 models move, none by more than 3 places, all outside the top 10. Re-keying to
-the consensus answer instead of removing swaps 50 pairs. Switching the model menu to base models only
-or one model per family drops the swaps to 5 and 0. The conclusion, reached in one view: MMLU's known
-wrong keys do not change which models lead, but they can flip comparisons between near-identical
-fine-tunes of the same base, so a claim like ``our fine-tune beats its base by 0.2 points'' should
-be checked on the corrected keys.
+the consensus answer instead swaps 50 pairs. Switching the model menu to base models only or one model
+per family drops the swaps to 5 and 0. The conclusion, reached in one view: MMLU's known wrong keys do
+not change which models lead, but they can flip comparisons between near-identical fine-tunes of the
+same base, so a claim like ``our fine-tune beats its base by 0.2 points'' should be checked on the
+corrected keys.
 
 \textbf{What the scenarios show beyond an IRT table.} A table sorted by 2PL difficulty or top-tier
 confidence would surface the same questions. What it does not show is the \emph{shape} of the
 disagreement (unanimous vs.\ split, top tier vs.\ all models, rising vs.\ flat with model strength),
-the answer the models propose instead, or the consequence for the ranking against a matched baseline.
-Each scenario needed at least one of these to reach its conclusion.
-
+the answer the models propose instead, or the consequence for the ranking against a matched
+baseline. Each scenario needed at least one of these to reach its conclusion.
 
 \section{Discussion and Limitations}
+\label{sec:discussion}
 
 \textbf{Agreement is evidence, not proof.} Strong models share training data and can share a
-misconception, so consensus against the key can be wrong; our study set includes such a case on
-purpose. We call flags \emph{likely} errors, and the tool shows the evidence behind them rather than
-a verdict.
+misconception, so consensus against the key can be wrong; Scenario~2 shows such a case. We therefore
+call flags \emph{likely} errors, and the tool shows the evidence behind them rather than a verdict.
 
 \textbf{What the map is for.} A sorted table of top-tier confidence would find the same wrong keys.
 The map's role is overview and triage: it shows that wrong keys sit in one corner while other errors
-do not, lets an analyst brush a region rather than pick a threshold, and connects to the inspector and
-the leaderboard view, which a table does not. Scenario~2 is the concrete case: three questions that
-an IRT table ranks side by side turn out to be a wrong key, a hard question and a trap once their
-vote patterns are visible.
+do not, lets an analyst brush a region rather than pick a threshold, and connects to the inspector
+and the leaderboard view, which a table does not. Scenario~2 is the concrete case: three questions
+that an IRT table ranks side by side turn out to be a wrong key, a hard question and a trap once
+their vote patterns are visible.
 
-\textbf{Limitations.} One benchmark and one harness version; 5-shot log-likelihood scoring rather than
-generation; 150 models from one leaderboard, which over-represents 7B fine-tunes of a few bases; ground
-truth from one re-annotation effort, which itself has disagreements; and only wrong keys are detectable,
-not ambiguous questions. Most importantly, we ran no user study: the usage scenarios are performed
-by the authors, who designed the tool and know the reference labels, so they show what the tool
-makes possible, not how well others use it. Running the prepared think-aloud protocol with
-practitioners is the main next step. The tool's numbers use 8-bit probabilities and 200 random draws, while the tables use
-the full-precision data and 1,000.
+\textbf{Implications.} For leaderboard users, close comparisons between similar models should be
+checked on corrected keys, and corrections should be applied rather than flagged questions deleted,
+since deleting a question every model fails leaves the ranking unchanged. For benchmark maintainers,
+a many-model audit turns 8,343 unreviewed questions into a ranked list of 289 with proposed fixes.
+Nothing in the method is specific to MMLU: it needs only a multiple-choice benchmark and saved
+per-question outputs from many models, as leaderboard archives already provide.
+
+\textbf{Limitations.} We study one benchmark with one harness version, scored by 5-shot
+log-likelihood rather than generation. The 150 models come from one leaderboard, which
+over-represents 7B fine-tunes of a few bases, although \cref{tab:robust} suggests this does not drive
+detection. Ground truth comes from one re-annotation effort, which itself has disagreements, and only
+wrong keys are detectable, not ambiguous questions. The top-tier cut (20\%) is a design choice we did
+not tune. Model strength is measured on MMLU itself, which is slightly circular; because wrong keys
+are under 1\% of the benchmark, they barely change which models are strongest, and the top 10 is
+unchanged after correction. Most importantly, we ran no user study: the scenarios are performed by
+the authors, who designed the tool and know the reference labels, so they show what the tool makes
+possible, not how well others use it. We prepared a think-aloud protocol with an 8-question study set
+and a label-free study mode (\texttt{study/}) but could not recruit participants within the project
+window. The tool's numbers use 8-bit probabilities and 200 random draws, while the tables use the
+full-precision data and 1,000.
+
+\textbf{Future work.} Running the prepared protocol with LLM-evaluation practitioners is the main next
+step; it would measure whether participants judge the study-set questions correctly from model
+evidence alone, how long they take, and where the views mislead. Other next steps are applying the
+pipeline to MMLU-Pro~\cite{mmlupro} and other multiple-choice benchmarks in the same archive, checking
+the remaining 269 candidates, and testing other top-tier cuts.
 
 \section{Conclusion}
 
@@ -474,42 +639,29 @@ data. Low confidence among the strongest models finds MMLU's wrong keys far bett
 better than 2PL IRT, and their consensus usually names the right answer. Fixing the known wrong keys
 reorders the leaderboard more than chance, but only among closely matched models, not at the top.
 Linking these findings in one interactive tool lets an analyst move from a suspicious region, to the
-evidence for one question, to its consequence for the ranking. Our usage scenarios show that seeing the shape of the
-disagreement separates wrong keys from hard questions that 2PL IRT scores alike, though not always:
-a strong consensus can still be wrong, so the tool leaves the verdict to a person.
+evidence for one question, to its consequence for the ranking. Our usage scenarios show that seeing
+the shape of the disagreement separates wrong keys from hard questions that 2PL IRT scores alike,
+though not always: a strong consensus can still be wrong, so the tool leaves the verdict to a person.
 
-\textbf{Team contributions.} Padmapriya Venkatesh built the data pipeline, scores and 2PL fit (Stage 1)
-and the D3 tool (Stage 3). Arman Samayam led the detection and ranking analyses (Stage 2) and hand-checked the top 20
-candidate errors. Both
-designed the expert-study protocol, wrote the usage scenarios and wrote the report.
+\section*{Team Contributions}
+Padmapriya Venkatesh built the data pipeline, the scores and the 2PL fit, and the D3 tool. Arman
+Samayam led the detection and ranking analyses and hand-checked the top 20 candidate errors. Both
+designed the expert-study protocol, wrote the usage scenarios, and wrote the report and slides.
+\textbf{How we collaborated.} We split the work by pipeline stage so that each stage had one owner,
+worked from one shared GitHub repository and one shared slide deck, and kept a written project plan
+and status document that we updated as the schedule changed. When it slipped, we reassigned tasks:
+Arman took over the top-20 hand-check and the final ranking checks. We co-presented the project,
+with each of us presenting part of it.
 
-\textbf{Reproducibility.} Code, cached data with checksums, and all scripts are at
-\url{https://github.com/ArmanSam17/Benchmark-Cartography}. \texttt{analysis/01\_detection.py} and
-\texttt{analysis/02\_ranking.py} produce the RQ2 and RQ3 tables; \texttt{report/report\_numbers.py}
-produces the remaining numbers and figures.
+\section*{Supplemental Materials}
+Code, cached data with checksums, and all scripts are at
+\url{https://github.com/ArmanSam17/Benchmark-Cartography}; the tool is at
+\url{https://armansam17.github.io/Benchmark-Cartography/}. \texttt{analysis/01\_detection.py} and
+\texttt{analysis/02\_ranking.py} produce the RQ2 and RQ3 tables, \texttt{report/report\_numbers.py}
+produces the remaining numbers and figures, and \texttt{results/} holds the candidate list and the
+hand-check of the top 20.
 
-\small
-\begin{thebibliography}{99}\setlength{\itemsep}{1pt}
-\bibitem{cartography} S. Swayamdipta, R. Schwartz, N. Lourie, Y. Wang, H. Hajishirzi, N. A. Smith, Y. Choi.
-  Dataset Cartography: Mapping and Diagnosing Datasets with Training Dynamics. EMNLP 2020.
-\bibitem{pervasive} C. G. Northcutt, A. Athalye, J. Mueller. Pervasive Label Errors in Test Sets
-  Destabilize Machine Learning Benchmarks. NeurIPS Datasets and Benchmarks 2021.
-\bibitem{cl} C. G. Northcutt, L. Jiang, I. L. Chuang. Confident Learning: Estimating Uncertainty in
-  Dataset Labels. JAIR 2021.
-\bibitem{rodriguez} P. Rodriguez, J. Barrow, A. M. Hoyle, J. P. Lalor, R. Jia, J. Boyd-Graber.
-  Evaluation Examples Are Not Equally Informative: How Should That Change NLP Leaderboards? ACL 2021.
-\bibitem{tiny} F. M. Polo, L. Weber, L. Choshen, Y. Sun, G. Xu, M. Yurochkin. tinyBenchmarks:
-  Evaluating LLMs with Fewer Examples. ICML 2024.
-\bibitem{redux} A. P. Gema et al. Are We Done with MMLU? NAACL 2025.
-\bibitem{calibrate} P. Xenopoulos, J. Rulff, L. G. Nonato, B. Barr, C. Silva. Calibrate: Interactive
-  Analysis of Probabilistic Model Output. IEEE VIS 2022.
-\bibitem{zeno} \'A. A. Cabrera, E. Fu, D. Bertucci, K. Holstein, A. Talwalkar, J. I. Hong, A. Perer.
-  Zeno: An Interactive Framework for Behavioral Evaluation of Machine Learning. CHI 2023.
-\bibitem{helm} P. Liang et al. Holistic Evaluation of Language Models. TMLR 2023.
-\bibitem{openllm} Hugging Face. Open LLM Leaderboard (archived), per-model evaluation details.
-  Accessed Oct 2026.
-\bibitem{mmlu} D. Hendrycks, C. Burns, S. Basart, A. Zou, M. Mazeika, D. Song, J. Steinhardt.
-  Measuring Massive Multitask Language Understanding. ICLR 2021.
-\end{thebibliography}
+\bibliographystyle{abbrv-doi-hyperref}
+\bibliography{references}
 
 \end{document}
