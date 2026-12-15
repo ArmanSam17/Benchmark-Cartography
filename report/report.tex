@@ -48,6 +48,7 @@ itself wrong. Tool: \url{https://armansam17.github.io/Benchmark-Cartography/}.
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning}
 \graphicspath{{./}}
+\AtBeginDocument{\renewcommand*{\backref}[1]{}\renewcommand*{\backrefalt}[4]{}}
 
 \begin{document}
 
@@ -59,14 +60,14 @@ itself wrong. Tool: \url{https://armansam17.github.io/Benchmark-Cartography/}.
 
 MMLU~\cite{mmlu} has about 14,000 four-option questions in 57 subjects and has been one of the most
 reported LLM benchmarks. MMLU-Redux~\cite{redux} re-annotated 5,700 of them and found that 6.5\%
-have a problem, including 1.9\% with a wrong answer key. Leaderboards separate neighbouring models by
+have a problem, including 1.9\% with a wrong answer key. Leaderboards separate neighboring models by
 fractions of a point (the median gap between adjacent models in our sample is 0.16 points of
 accuracy), so a few hundred bad questions could in principle reorder them. Two practical questions
 follow, and a table of scores answers neither: \emph{which} of the 8,343 questions nobody has
 checked are likely broken, and does fixing them \emph{matter} for the ranking?
 
 Dataset Cartography~\cite{cartography} answers the first kind of question for training data. It
-tracks one model's probability on the gold label across training epochs, and mislabelled examples
+tracks one model's probability on the gold label across training epochs, and mislabeled examples
 fall in a ``hard-to-learn'' region of a confidence--variability map. An evaluation benchmark has no
 training run, but a public leaderboard already holds hundreds of models' answers to every question.
 We replace epochs with models: if many models, and especially the strongest ones, consistently
@@ -100,32 +101,25 @@ table, including where it misleads, and a list of 289 likely errors outside MMLU
 
 \textbf{Finding label errors.} Dataset Cartography~\cite{cartography} maps training examples by a
 model's confidence and variability across epochs; it needs training access, validates on synthetic
-label noise, and its plots are static. Area Under the Margin~\cite{aum} also ranks examples by their
-training dynamics, and Confident Learning~\cite{cl} estimates label errors from one model's
-out-of-sample probabilities. Klie et al.~\cite{klie} survey annotation error detection and stress a
-shared evaluation protocol against human-verified errors, which we follow. All of these read
+label noise, and its plots are static. Confident Learning~\cite{cl} estimates label errors from one model's
+out-of-sample probabilities. Both read
 \emph{one} model; we read 150 already-trained models and need no training.
 
 \textbf{Errors in evaluation benchmarks.} Northcutt et al.~\cite{pervasive} found label errors in the
 test sets of ten benchmarks and showed that they can change which model ranks first; their companion
 site lists the errors but does not connect them to rankings. For LLMs, MMLU-Redux~\cite{redux}
-hand-checked 5,700 MMLU questions and labelled each as fine or one of six error types, with a
-corrected answer for most wrong keys; it is our ground truth. Vendrow et al.~\cite{platinum} show
-that label errors hide model failures in saturated LLM benchmarks and hand-curate ``platinum''
-versions, and MMLU-Pro~\cite{mmlupro} filters and extends MMLU. These efforts rely on manual review;
-our goal is to tell reviewers where to look first. Ethayarajh and Jurafsky~\cite{ethayarajh} argue
-more broadly that leaderboard rankings hide what users care about.
+hand-checked 5,700 MMLU questions and labeled each as fine or one of six error types, with a
+corrected answer for most wrong keys; it is our ground truth. Such efforts rely on manual review;
+our goal is to tell reviewers where to look first.
 
-\textbf{IRT for benchmarks.} Rodriguez et al.~\cite{rodriguez} and tinyBenchmarks~\cite{tiny} fit IRT
-to leaderboards. A 2PL model gives each question a difficulty and a discrimination, and negative
+\textbf{IRT for benchmarks.} Rodriguez et al.~\cite{rodriguez} fit IRT to
+leaderboards. A 2PL model gives each question a difficulty and a discrimination, and negative
 discrimination is a known sign of a miskeyed item. We use 2PL as our main baseline and report where
 our scores overlap with it.
 
 \textbf{Visual analytics for model evaluation and data quality.} ModelTracker~\cite{modeltracker}
-places every example on one axis by the model's score so analysts can spot mislabelled data;
-LabelInspect~\cite{labelinspect} helps experts verify uncertain crowdsourced labels;
-Zeno~\cite{zeno} lets analysts compare models on data slices; HELM~\cite{helm} publishes per-instance
-model outputs with a results viewer; and Calibrate~\cite{calibrate} shows how interactive views expose
+places every example on one axis by the model's score so analysts can spot mislabeled data,
+and Calibrate~\cite{calibrate} shows how interactive views expose
 problems in probabilistic output. None lets an analyst select benchmark questions and see how
 removing or correcting them changes model rankings against a matched baseline, which is the gap our
 leaderboard view fills. Our design follows the overview-first, details-on-demand
@@ -144,7 +138,7 @@ official key, and the model's vote (its most likely option). The recovered key r
 model's recorded correctness (0 conflicts in 2.1M checks). Models' macro accuracy (the mean of
 per-subject accuracy, as the leaderboard reports it) ranges from 30.6\% to 80.2\%.
 
-\textbf{Ground truth.} We joined MMLU-Redux 2.0 to MMLU by subject and normalised question and option
+\textbf{Ground truth.} We joined MMLU-Redux 2.0 to MMLU by subject and normalized question and option
 text, matching 5,699 of 5,700 questions (5,690 exactly). Of those, 5,329 are fine and 370 have an
 error: 106 wrong keys, 132 unclear questions, 39 with multiple correct answers, 36 with no correct
 answer, 25 with unclear options and 32 marked as needing an expert. The other 8,343 MMLU questions
@@ -153,7 +147,7 @@ were never reviewed.
 \section{Method: Per-Question Scores}
 \label{sec:scores}
 
-Following Dataset Cartography, we summarise each question by how the models treat its key. The
+Following Dataset Cartography, we summarize each question by how the models treat its key. The
 \emph{top tier} is the 30 models (20\%) with the highest macro accuracy (all above 68.7\%). This cut
 keeps only clearly strong models while leaving enough voters that no single model decides a vote.
 \begin{itemize}
@@ -167,7 +161,7 @@ keeps only clearly strong models while leaving enough voters that no single mode
     the top tier, and its share of their votes. This is the proposed fix.
   \item \emph{Vote entropy} (bits) over all models and over the top tier.
   \item \emph{2PL IRT} (baseline): $P(\text{correct}) = \sigma(a_q\theta_m - d_q)$, fitted by MAP with
-    a zero-centred prior on the discrimination $a_q$ so that negative discrimination can appear. We
+    a zero-centered prior on the discrimination $a_q$ so that negative discrimination can appear. We
     use the intercept $d_q$ as difficulty, because the usual $b_q = d_q/a_q$ is unbounded as
     $a_q\to0$.
 \end{itemize}
@@ -204,8 +198,7 @@ tasks and share one selection.}
 
 \subsection{Tasks}
 We designed for an analyst auditing a benchmark, such as a benchmark maintainer or a model developer
-checking a leaderboard claim. Following the nested model~\cite{munzner}, we abstracted their
-questions into three tasks: \emph{T1 locate} regions of suspicious questions among 14,042;
+checking a leaderboard claim. We abstracted their questions into three tasks: \emph{T1 locate} regions of suspicious questions among 14,042;
 \emph{T2 judge} a single question (is the key wrong, is the question ambiguous, or is it just hard?);
 and \emph{T3 weigh consequence} (would fixing these questions change any conclusion drawn from the
 leaderboard?). Each task needs a different view, so we use three linked views instead of one dense
@@ -221,7 +214,7 @@ including top-tier confidence and the 2PL parameters, so the same view can compa
 IRT. Color shows the MMLU-Redux label by default: orange is reserved for wrong keys throughout the
 tool and this paper, blue marks other errors, dark gray fine questions, and the 8,343 unchecked
 questions are light gray with lower opacity, so they form context rather than compete with the
-labelled errors. Labelled errors are drawn larger and outlined, on top. Color can instead show a
+labeled errors. Labeled errors are drawn larger and outlined, on top. Color can instead show a
 continuous score (consensus share or top-tier vote entropy) on a single-hue sequential ramp.
 
 \textbf{Scale and interaction.} All 14,042 points are drawn on a canvas with an SVG overlay for axes
@@ -283,7 +276,7 @@ for a planned expert study (\cref{sec:discussion}).
 A Python pipeline writes three static files: question scores as columnar JSON, model metadata, and
 an 8-bit matrix of votes and $p_m(q)$ for all model--question pairs (4\,MB). The front end is plain
 D3 v7~\cite{d3} with no build step, served from GitHub Pages. Scores recomputed in the browser match the
-Python pipeline to within 0.003 (from 8-bit quantisation), and the top tier and consensus
+Python pipeline to within 0.003 (from 8-bit quantization), and the top tier and consensus
 alternatives match exactly. Colors follow a validated palette with separate light and dark themes.
 
 \section{Experimental Setup}
@@ -310,7 +303,7 @@ model subsets above.
 
 \textbf{Beyond MMLU-Redux.} Among the 8,343 unreviewed questions we flag those with top-tier
 confidence below 0.2 and at least 80\% of the top tier agreeing on one alternative, sort them by
-top-tier confidence, and hand-check the first 20 against reference sources, labelling each as wrong
+top-tier confidence, and hand-check the first 20 against reference sources, labeling each as wrong
 key, ambiguous, or not decidable without the original source.
 
 \section{Results}
@@ -429,7 +422,7 @@ Re-keying moves more than removal because it does more than delete a point for e
 chose the real answer gain a point and models that matched the wrong key lose one.
 
 The effect is real but small. Kendall's $\tau$ stays above 0.99, no model enters or leaves the top
-10, and the moves happen in the crowded middle of the ranking, where neighbouring models are a
+10, and the moves happen in the crowded middle of the ranking, where neighboring models are a
 fraction of a point apart. MMLU's known errors therefore do not change which models lead, but they do
 change comparisons between similar models, which is how leaderboards are often used (``our fine-tune
 beats the base model'').
@@ -549,8 +542,8 @@ do not measure how well other people use them (\cref{sec:discussion}).
 map by MMLU-Redux label and sees the orange wrong keys gather in the low-confidence, low-variability
 corner. They switch the y-axis to top-tier confidence, color by consensus share, and brush the same
 corner among the gray, unchecked questions: 630 unchecked questions have top-tier confidence below
-0.2, and 289 of them have at least 80\% of the top tier agreeing on one alternative. Sorting the
-selection by consensus share and clicking through, they find \emph{miscellaneous/468}: the key names
+0.2, and 289 of them have at least 80\% of the top tier agreeing on one alternative. Clicking
+through the selection table, which lists the least trusted keys first, they find \emph{miscellaneous/468}: the key names
 Helen Hunt as the Vulcan Saavik in \emph{Star Trek II}, while 79\% of all models and 83\% of the top
 tier choose Kirstie Alley, who played the role, and $p_m(q)$ falls as models get stronger
 ($r=-0.48$). The next, \emph{high\_school\_psychology/53}, asks which is \emph{not} a primary facial
@@ -615,8 +608,8 @@ log-likelihood rather than generation. The 150 models come from one leaderboard,
 over-represents 7B fine-tunes of a few bases, although \cref{tab:robust} suggests this does not drive
 detection. Ground truth comes from one re-annotation effort, which itself has disagreements, and only
 wrong keys are detectable, not ambiguous questions. The top-tier cut (20\%) is a design choice we did
-not tune. Model strength is measured on MMLU itself, which is slightly circular; because wrong keys
-are under 1\% of the benchmark, they barely change which models are strongest, and the top 10 is
+not tune. Model strength is measured on MMLU itself, which is slightly circular; because the 106 known
+wrong keys are under 1\% of the benchmark, they barely change which models are strongest, and the top 10 is
 unchanged after correction. Most importantly, we ran no user study: the scenarios are performed by
 the authors, who designed the tool and know the reference labels, so they show what the tool makes
 possible, not how well others use it. We prepared a think-aloud protocol with an 8-question study set
@@ -627,7 +620,7 @@ full-precision data and 1,000.
 \textbf{Future work.} Running the prepared protocol with LLM-evaluation practitioners is the main next
 step; it would measure whether participants judge the study-set questions correctly from model
 evidence alone, how long they take, and where the views mislead. Other next steps are applying the
-pipeline to MMLU-Pro~\cite{mmlupro} and other multiple-choice benchmarks in the same archive, checking
+pipeline to MMLU-Pro and other multiple-choice benchmarks in the same archive, checking
 the remaining 269 candidates, and testing other top-tier cuts.
 
 \section{Conclusion}
